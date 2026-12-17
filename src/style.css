@@ -32,3 +32,8 @@ label input{width:22px;height:22px;accent-color:var(--leaf)}label span{flex:1}la
 .login{max-width:360px;margin:12vh auto;background:var(--card);padding:24px;border-radius:16px;display:grid;gap:10px}.login input{padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit}
 .card,.card *{direction:rtl}.card{text-align:right}bdi{unicode-bidi:isolate}
 .lvl h4{margin:16px 0 8px}.lvl small{color:var(--mut);font-weight:400;margin-inline-start:8px}
+.card.break{border-color:var(--line)}.brk{width:100%;margin-top:8px}
+.pick p{margin:8px 0 4px;font-weight:600}.pick div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pick button{padding:6px 2px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}.pick button b{display:block;font-size:17px}.pick .on{background:var(--gold);color:#13201e;border-color:var(--gold)}
+.days .break{opacity:.45;border-style:dashed;border-color:var(--mut)}.days .test{background:var(--gold);color:#13201e;font-weight:700}
+.legend .test{background:var(--gold)}.legend .break{background:transparent;border:1px dashed var(--mut)}

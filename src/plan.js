@@ -15,30 +15,40 @@ export const FRI = [['sard', 'سرد نصاب الأسبوع (5–10 مرات)',
 export const SAT = [['listenW', 'سماع نصاب الأسبوع', ''], ['tath', 'تثبيت المتفلت (إعادة الحفظ)', '×50']];
 export const EXAM = [['review', 'مراجعة المحفوظ كله — 3 أجزاء يوميًا', '']];
 const phOf = w => w < 4 ? 1 : Math.floor((w - 4) / 5) + 2, isExam = w => w >= 4 && (w - 4) % 5 === 4; // المرحلة 1 بلا أسبوع اختبار
-const weeks = [], days = []; let ptr = 0, w = 0;
-while (ptr < units.length) {
-  const ph = phOf(w);
-  if (isExam(w)) { weeks.push({ w, ph, exam: true }); w++; continue }
-  const us = units.slice(ptr, ptr + 5); weeks.push({ w, ph, exam: false, from: us[0], to: us[us.length - 1] });
-  const doneBefore = ptr ? units[ptr - 1].end : 0;
-  for (let d = 0; d < 7; d++) {
-    const idx = w * 7 + d; const date = new Date(START); date.setDate(date.getDate() + idx);
-    const base = { idx, date, w, ph, d, prior: d < 5 ? (ptr + d ? units[Math.min(ptr + d, units.length) - 1].end : 0) : us[us.length - 1].end };
-    if (d < 5 && us[d]) days.push({ ...base, type: 'mem', unit: us[d], tasks: MEM });
-    else days.push({ ...base, type: d === 5 ? 'fri' : 'sat', tasks: d === 5 ? FRI : SAT, prior: us[us.length - 1].end });
+const EXAMDAY = [['test', 'أديت الاختبار', '']];
+// التواريخ الافتراضية: أسبوع عطلة (يُكتب بيوم الأحد) ويوم الاختبار. التغييرات من التطبيق تُحفظ مع العلامات.
+const BREAKS = ['2026-11-29'], TESTS = ['2026-12-07'];
+const idxOf = s => Math.round((new Date(s + 'T00:00:00') - START) / 864e5);
+const dateAt = i => { const x = new Date(START); x.setDate(x.getDate() + i); return x };
+export const isDefaultBreak = w => BREAKS.some(s => idxOf(s) === w * 7);
+
+export function buildPlan(c) {
+  const weeks = [], days = [];
+  // w = الأسبوع في التقويم، n = عدد أسابيع الدراسة (العطلة لا تُحسب فتتأخر الخطة أسبوعا)
+  let ptr = 0, w = 0, n = 0, lastExam = false;
+  while (ptr < units.length || !lastExam) {
+    const first = w * 7, ph = phOf(n), done = ptr ? units[Math.min(ptr, units.length) - 1].end : 0;
+    const brk = c.has(first + ':_break') || (isDefaultBreak(w) && !c.has(first + ':_nobreak'));
+    const exam = !brk && (isExam(n) || ptr >= units.length);
+    const us = brk || exam ? [] : units.slice(ptr, ptr + 5);
+    const week = { w, ph, brk, exam, n: brk ? null : n + 1, from: us[0], to: us[us.length - 1] };
+    if (exam) {
+      const ids = [0, 1, 2, 3, 4, 5, 6].map(d => first + d);
+      week.test = ids.find(i => c.has(i + ':_exam')) ?? TESTS.map(idxOf).find(i => ids.includes(i));
+    }
+    weeks.push(week);
+    for (let d = 0; d < 7; d++) {
+      const idx = first + d, base = { idx, date: dateAt(idx), w, ph, d };
+      if (brk) days.push({ ...base, type: 'break', tasks: [], prior: done });
+      else if (exam) days.push({ ...base, type: 'exam', isTest: idx === week.test, tasks: idx === week.test ? EXAMDAY : EXAM, prior: done });
+      else if (d < 5 && us[d]) days.push({ ...base, type: 'mem', unit: us[d], tasks: MEM, prior: ptr + d ? units[ptr + d - 1].end : 0 });
+      else days.push({ ...base, type: d === 5 ? 'fri' : 'sat', tasks: d === 5 ? FRI : SAT, prior: us[us.length - 1].end });
+    }
+    if (!brk) { lastExam = exam; n++; ptr += us.length }
+    w++;
   }
-  ptr += 5; w++;
+  return { WEEKS: weeks, DAYS: days, STUDY: n, PHASES: Math.max(...weeks.map(x => x.ph)), lastDate: days[days.length - 1].date };
 }
-if (!weeks[weeks.length - 1].exam) { const ph = phOf(w); weeks.push({ w, ph, exam: true }) }
-{ const last = weeks[weeks.length - 1]; if (!days.some(x => x.w === last.w)) for (let d = 0; d < 7; d++) { const idx = last.w * 7 + d; const date = new Date(START); date.setDate(date.getDate() + idx); days.push({ idx, date, w: last.w, ph: last.ph, d, type: 'exam', tasks: EXAM, prior: TOTAL_PAGES }) } }
-// أسابيع الاختبار (الخامس في كل مرحلة)
-for (const x of weeks.filter(x => x.exam)) for (let d = 0; d < 7; d++) { const k = days.find(z => z.idx === x.w * 7 + d); if (k) { k.type = 'exam'; k.tasks = EXAM; k.prior = k.prior } }
-for (const x of days) if (x.type === 'exam' || weeks[x.w].exam) { x.type = 'exam'; x.tasks = EXAM }
-// مراجعة الأيام التي لم تُولَّد (أسابيع الاختبار في المنتصف)
-for (const x of weeks.filter(x => x.exam)) for (let d = 0; d < 7; d++)if (!days.some(z => z.idx === x.w * 7 + d)) { const idx = x.w * 7 + d; const date = new Date(START); date.setDate(date.getDate() + idx); const prev = days.filter(z => z.w < x.w).pop(); days.push({ idx, date, w: x.w, ph: x.ph, d, type: 'exam', tasks: EXAM, prior: prev ? prev.prior : 0 }) }
-days.sort((a, b) => a.idx - b.idx);
-export const WEEKS = weeks, DAYS = days, PHASES = Math.max(...weeks.map(x => x.ph));
-export const lastDate = days[days.length - 1].date;
 export const fmt = d => d.toLocaleDateString('ar-DZ-u-nu-latn', { day: 'numeric', month: 'long' });
 export const todayIdx = () => { const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((n - START) / 864e5) };
 
