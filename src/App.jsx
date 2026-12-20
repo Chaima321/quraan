@@ -13,7 +13,7 @@ function Login(){
     <button onClick={()=>go(false)}>دخول</button><button className="ghost" onClick={()=>go(true)}>إنشاء حساب</button><small>{m}</small></div>;
 }
 
-function Card({d,c,tog,plan,setTest,toggleBreak}){
+function Card({d,c,tog,plan,setTest,toggleBreak,setAll}){
   const {WEEKS,DAYS}=plan,week=WEEKS[d.w],r=ratio(d,c),p=d.type==='mem'?surahOf(d.unit.p):surahOf(Math.max(1,Math.ceil(d.prior)));
   const title={mem:unitLabel(d.unit??{}),fri:'الجمعة — سرد الأسبوع',sat:'السبت — تثبيت',exam:d.isTest?'يوم الاختبار':'أسبوع المراجعة والاختبار',break:'أسبوع عطلة'}[d.type];
   return <section className={'card '+d.type}>
@@ -23,6 +23,7 @@ function Card({d,c,tog,plan,setTest,toggleBreak}){
     {d.type==='break'&&<p className="meta">لا حفظ ولا اختبار. تُستأنف الخطة بعد العطلة.</p>}
     {d.type==='exam'&&<div className="pick"><p>اختر يوم الاختبار:</p><div>{DAYS.slice(d.w*7,d.w*7+7).map(x=><button key={x.idx} className={x.isTest?'on':''} aria-pressed={!!x.isTest} onClick={()=>setTest(x.idx)}>{dayName(x.d)}<b>{x.date.getDate()}</b></button>)}</div></div>}
     {(d.type==='fri'||d.type==='sat')&&<p className="meta">يشمل: من ص <bdi>{WEEKS[d.w].from?.p}</bdi> إلى ص <bdi>{Math.ceil(WEEKS[d.w].to?.end)}</bdi></p>}
+    {d.tasks.length>1&&<label className={'all'+(r===1?' on':'')}><input type="checkbox" checked={r===1} onChange={()=>setAll(d,r!==1)}/><span>تحديد الكل</span></label>}
     <ul>{d.tasks.map(([k,l,n])=>{const on=c.has(d.idx+':'+k);return <li key={k}><label className={on?'on':''}><input type="checkbox" checked={on} onChange={()=>tog(d.idx,k)}/><span>{k==='old'?<>{l}: <bdi>{oldReview(d)||'لا يوجد بعد'}</bdi></>:l}</span><em>{n}</em></label></li>})}</ul>
     <button className="ghost brk" onClick={()=>toggleBreak(d.w)}>{week.brk?'إلغاء العطلة':'اجعل هذا الأسبوع عطلة'}</button></section>;
 }
@@ -74,12 +75,13 @@ export default function App(){
   const tog=(day,t)=>{const k=day+':'+t,n=new Set(c),on=!n.has(k);on?n.add(k):n.delete(k);setC(n);setCheck(day,t,on,n)};
   // الإعدادات (يوم الاختبار والعطلة) تُحفظ كعلامات خاصة، فتتزامن مثل بقية البيانات
   const save=changes=>{const n=new Set(c);for(const [day,t,on] of changes)on?n.add(day+':'+t):n.delete(day+':'+t);setC(n);for(const [day,t,on] of changes)setCheck(day,t,on,n)};
+  const setAll=(d,on)=>save(d.tasks.map(t=>[d.idx,t[0],on]));
   const setTest=idx=>{const first=idx-idx%7,old=[0,1,2,3,4,5,6].map(i=>first+i).filter(i=>i!==idx&&c.has(i+':_exam'));save([...old.map(i=>[i,'_exam',false]),[idx,'_exam',true]])};
   const toggleBreak=w=>{const off=WEEKS[w].brk;if(!window.confirm(off?'إلغاء العطلة؟ ستتقدم الأسابيع التالية أسبوعا.':'جعل هذا الأسبوع عطلة؟ ستتأخر الأسابيع التالية أسبوعا.'))return;
     const first=w*7;save(off?[[first,'_break',false],...(isDefaultBreak(w)?[[first,'_nobreak',true]]:[])]:[[first,'_nobreak',false],...(isDefaultBreak(w)?[]:[[first,'_break',true]])])};
   if(user===undefined)return null;
   if(sb&&!user)return <Login/>;
-  const cur=Math.min(sel,DAYS.length-1),d=DAYS[cur],card=<Card d={d} c={c} tog={tog} plan={plan} setTest={setTest} toggleBreak={toggleBreak}/>;
+  const cur=Math.min(sel,DAYS.length-1),d=DAYS[cur],card=<Card d={d} c={c} tog={tog} plan={plan} setTest={setTest} toggleBreak={toggleBreak} setAll={setAll}/>;
   return <div className="app"><main>
     {ti<0&&<div className="note">تبدأ الخطة يوم {fmt(START)} — {-ti} يومًا متبقية.</div>}
     {tab==='today'&&<><div className="jump"><button onClick={()=>setSel(Math.max(0,cur-1))}>›</button><button onClick={()=>setSel(Math.min(Math.max(ti,0),DAYS.length-1))}>اليوم</button><button onClick={()=>setSel(Math.min(DAYS.length-1,cur+1))}>‹</button></div>{card}</>}

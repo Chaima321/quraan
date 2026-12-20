@@ -37,3 +37,4 @@ label input{width:22px;height:22px;accent-color:var(--leaf)}label span{flex:1}la
 .pick button{padding:6px 2px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}.pick button b{display:block;font-size:17px}.pick .on{background:var(--gold);color:#13201e;border-color:var(--gold)}
 .days .break{opacity:.45;border-style:dashed;border-color:var(--mut)}.days .test{background:var(--gold);color:#13201e;font-weight:700}
 .legend .test{background:var(--gold)}.legend .break{background:transparent;border:1px dashed var(--mut)}
+label.all{font-weight:700;border-color:var(--leaf)}label.all.on span{text-decoration:none;opacity:1}
